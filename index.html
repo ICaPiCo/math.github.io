@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional LaTeX Live Editor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            height: 100vh;
+            background: white;
+            color: #333;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: white;
+        }
+
+        .panel-header {
+            background: white;
+            padding: 12px 16px;
+            font-size: 14px;
+            font-weight: 600;
+            border-bottom: 2px solid #e5e5e5;
+            color: #555;
+        }
+
+        .toolbar {
+            background: white;
+            border-bottom: 1px solid #e5e5e5;
+            padding: 8px 16px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .toolbar-group {
+            display: flex;
+            gap: 8px;
+            margin-right: 16px;
+            align-items: flex-start;
+        }
+
+        .toolbar-section {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+
+        .section-title {
+            font-size: 10px;
+            color: #666;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+        }
+
+        .btn {
+            background: white;
+            border: 1px solid #ddd;
+            color: #555;
+            padding: 6px 10px;
+            font-size: 12px;
+            cursor: pointer;
+            border-radius: 3px;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: #f8f9fa;
+            border-color: #bbb;
+        }
+
+        .btn:active {
+            background: #e9ecef;
+        }
+
+        .btn.active {
+            background: #007acc;
+            color: white;
+            border-color: #007acc;
+        }
+
+        .editor-container {
+            position: relative;
+            flex: 1;
+            display: flex;
+            overflow: auto;
+        }
+
+        .line-numbers {
+            background: #f8f9fa;
+            border-right: 1px solid #e5e5e5;
+            padding: 16px 8px;
+            font-family: 'Courier New', Monaco, Consolas, monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #999;
+            user-select: none;
+            min-width: 50px;
+            text-align: right;
+            white-space: pre;
+        }
+
+        #editor {
+            flex: 1;
+            border: none;
+            outline: none;
+            padding: 16px;
+            font-family: 'Courier New', Monaco, Consolas, monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            resize: none;
+            border-right: 3px solid #007acc;
+            background: white;
+            color: #333;
+            margin: 0;
+            tab-size: 4;
+        }
+
+        #editor:focus {
+            box-shadow: inset 3px 0 0 #007acc;
+        }
+
+        #preview {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+            font-size: 16px;
+            line-height: 1.6;
+            background: white;
+            color: #333;
+        }
+
+        #preview::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        #preview::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        #preview::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+
+        #preview::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+
+        .status {
+            padding: 6px 16px;
+            background: white;
+            color: #666;
+            font-size: 12px;
+            border-top: 1px solid #e5e5e5;
+        }
+
+        .status.success {
+            color: #28a745;
+        }
+
+        .status.error {
+            color: #dc3545;
+        }
+
+        .dropdown {
+            position: relative;
+            display: inline-block;
+        }
+
+        .dropdown-content {
+            display: none;
+            position: fixed;
+            background-color: white;
+            min-width: 100px;
+	    max-width: 200px;
+            max-height: 300px;
+            overflow-y: auto;
+            box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
+            z-index: 1000;
+            border-radius: 3px;
+            border: 1px solid #ddd;
+        }
+
+        .dropdown-content button {
+            width: 100%;
+            text-align: left;
+            border: none;
+            border-bottom: 1px solid #eee;
+            border-radius: 0;
+            padding: 8px 12px;
+            background: white;
+            color: #333;
+            font-size: 12px;
+        }
+
+        .dropdown-content button:hover {
+            background: #f8f9fa;
+        }
+
+        .dropdown-content button:last-child {
+            border-bottom: none;
+        }
+
+        .dropdown:hover .dropdown-content {
+            display: block;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            #editor {
+                border-right: none;
+                border-bottom: 3px solid #007acc;
+            }
+            
+            .toolbar {
+                max-height: 150px;
+            }
+        }
+
+        .MathJax {
+            color: #222 !important;
+        }
+
+        #editor::placeholder {
+            color: #999;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="panel">
+            <div class="panel-header">LaTeX Editor</div>
+            <div class="toolbar">
+                <!-- Basic Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">Basic</div>
+                    <div class="toolbar-group">
+                        <button class="btn" onclick="insertText('\\frac{}{}')" title="Fraction">frac</button>
+                        <button class="btn" onclick="insertText('\\sqrt{}')" title="Square Root">sqrt</button>
+                        <button class="btn" onclick="insertText('^{}')" title="Superscript">x^n</button>
+                        <button class="btn" onclick="insertText('_{}')" title="Subscript">x_n</button>
+                        <button class="btn" onclick="insertDisplayMath()" title="Display Math">$$</button>
+                        <button class="btn" onclick="insertInlineMath()" title="Inline Math">$</button>
+                    </div>
+                </div>
+
+                <!-- Operators Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">Operators</div>
+                    <div class="dropdown">
+                        <button class="btn" title="Mathematical Operators">Operators ▼</button>
+                        <div class="dropdown-content">
+                            <button onclick="insertText('\\pm')">± Plus/Minus</button>
+                            <button onclick="insertText('\\mp')">∓ Minus/Plus</button>
+                            <button onclick="insertText('\\times')">× Times</button>
+                            <button onclick="insertText('\\div')">÷ Division</button>
+                            <button onclick="insertText('\\cdot')">· Dot</button>
+                            <button onclick="insertText('\\ast')">∗ Asterisk</button>
+                            <button onclick="insertText('\\star')">⋆ Star</button>
+                            <button onclick="insertText('\\circ')">∘ Circle</button>
+                            <button onclick="insertText('\\bullet')">• Bullet</button>
+                            <button onclick="insertText('\\oplus')">⊕ Oplus</button>
+                            <button onclick="insertText('\\ominus')">⊖ Ominus</button>
+                            <button onclick="insertText('\\otimes')">⊗ Otimes</button>
+                            <button onclick="insertText('\\oslash')">⊘ Oslash</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Environment Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">Environment</div>
+                    <div class="dropdown">
+                        <button class="btn" title="LaTeX Environments">Environment ▼</button>
+                        <div class="dropdown-content">
+                            <button onclick="insertMatrix('bmatrix')">[ ] Matrix</button>
+                            <button onclick="insertMatrix('pmatrix')">( ) Matrix</button>
+                            <button onclick="insertMatrix('vmatrix')">| | Matrix</button>
+                            <button onclick="insertMatrix('Vmatrix')">|| || Matrix</button>
+                            <button onclick="insertEquation()">Equation</button>
+                            <button onclick="insertAlign()">Align</button>
+                            <button onclick="insertCases()">Cases</button>
+                            <button onclick="insertArray()">Array</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Greek Letters Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">Greek</div>
+                    <div class="dropdown">
+                        <button class="btn" title="Greek Letters">Greek ▼</button>
+                        <div class="dropdown-content">
+                            <button onclick="insertText('\\alpha')">α Alpha</button>
+                            <button onclick="insertText('\\beta')">β Beta</button>
+                            <button onclick="insertText('\\gamma')">γ Gamma</button>
+                            <button onclick="insertText('\\delta')">δ Delta</button>
+                            <button onclick="insertText('\\epsilon')">ε Epsilon</button>
+                            <button onclick="insertText('\\varepsilon')">ε Varepsilon</button>
+                            <button onclick="insertText('\\zeta')">ζ Zeta</button>
+                            <button onclick="insertText('\\eta')">η Eta</button>
+                            <button onclick="insertText('\\theta')">θ Theta</button>
+                            <button onclick="insertText('\\vartheta')">ϑ Vartheta</button>
+                            <button onclick="insertText('\\iota')">ι Iota</button>
+                            <button onclick="insertText('\\kappa')">κ Kappa</button>
+                            <button onclick="insertText('\\lambda')">λ Lambda</button>
+                            <button onclick="insertText('\\mu')">μ Mu</button>
+                            <button onclick="insertText('\\nu')">ν Nu</button>
+                            <button onclick="insertText('\\xi')">ξ Xi</button>
+                            <button onclick="insertText('\\pi')">π Pi</button>
+                            <button onclick="insertText('\\varpi')">ϖ Varpi</button>
+                            <button onclick="insertText('\\rho')">ρ Rho</button>
+                            <button onclick="insertText('\\varrho')">ϱ Varrho</button>
+                            <button onclick="insertText('\\sigma')">σ Sigma</button>
+                            <button onclick="insertText('\\varsigma')">ς Varsigma</button>
+                            <button onclick="insertText('\\tau')">τ Tau</button>
+                            <button onclick="insertText('\\upsilon')">υ Upsilon</button>
+                            <button onclick="insertText('\\phi')">φ Phi</button>
+                            <button onclick="insertText('\\varphi')">ϕ Varphi</button>
+                            <button onclick="insertText('\\chi')">χ Chi</button>
+                            <button onclick="insertText('\\psi')">ψ Psi</button>
+                            <button onclick="insertText('\\omega')">ω Omega</button>
+                            <button onclick="insertText('\\Gamma')">Γ Gamma</button>
+                            <button onclick="insertText('\\Delta')">Δ Delta</button>
+                            <button onclick="insertText('\\Theta')">Θ Theta</button>
+                            <button onclick="insertText('\\Lambda')">Λ Lambda</button>
+                            <button onclick="insertText('\\Xi')">Ξ Xi</button>
+                            <button onclick="insertText('\\Pi')">Π Pi</button>
+                            <button onclick="insertText('\\Sigma')">Σ Sigma</button>
+                            <button onclick="insertText('\\Upsilon')">Υ Upsilon</button>
+                            <button onclick="insertText('\\Phi')">Φ Phi</button>
+                            <button onclick="insertText('\\Psi')">Ψ Psi</button>
+                            <button onclick="insertText('\\Omega')">Ω Omega</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Symbols Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">Symbols</div>
+                    <div class="dropdown">
+                        <button class="btn" title="Mathematical Symbols">Symbols ▼</button>
+                        <div class="dropdown-content">
+                            <button onclick="insertText('\\infty')">∞ Infinity</button>
+                            <button onclick="insertText('\\partial')">∂ Partial</button>
+                            <button onclick="insertText('\\nabla')">∇ Nabla</button>
+                            <button onclick="insertText('\\hbar')">ℏ Hbar</button>
+                            <button onclick="insertText('\\ell')">ℓ Ell</button>
+                            <button onclick="insertText('\\wp')">℘ Weierstrass</button>
+                            <button onclick="insertText('\\Re')">ℜ Real</button>
+                            <button onclick="insertText('\\Im')">ℑ Imaginary</button>
+                            <button onclick="insertText('\\aleph')">ℵ Aleph</button>
+                            <button onclick="insertText('\\beth')">ℶ Beth</button>
+                            <button onclick="insertText('\\gimel')">ℷ Gimel</button>
+                            <button onclick="insertText('\\daleth')">ℸ Daleth</button>
+                            <button onclick="insertText('\\emptyset')">∅ Empty Set</button>
+                            <button onclick="insertText('\\varnothing')">∅ Varnothing</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Formulas Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">Formulas</div>
+                    <div class="dropdown">
+                        <button class="btn" title="Common Formulas">Formulas ▼</button>
+                        <div class="dropdown-content">
+                            <button onclick="insertText('\\sum_{i=1}^{n}')">∑ Summation</button>
+                            <button onclick="insertText('\\prod_{i=1}^{n}')">∏ Product</button>
+                            <button onclick="insertText('\\int_{a}^{b}')">∫ Integral</button>
+                            <button onclick="insertText('\\oint_{C}')">∮ Contour Integral</button>
+                            <button onclick="insertText('\\iint_{D}')">∬ Double Integral</button>
+                            <button onclick="insertText('\\iiint_{V}')">∭ Triple Integral</button>
+                            <button onclick="insertText('\\lim_{x \\to 0}')">lim Limit</button>
+                            <button onclick="insertText('\\limsup_{n \\to \\infty}')">lim sup</button>
+                            <button onclick="insertText('\\liminf_{n \\to \\infty}')">lim inf</button>
+                            <button onclick="insertText('\\sup')">sup Supremum</button>
+                            <button onclick="insertText('\\inf')">inf Infimum</button>
+                            <button onclick="insertText('\\max')">max Maximum</button>
+                            <button onclick="insertText('\\min')">min Minimum</button>
+                            <button onclick="insertText('\\arg\\max')">arg max</button>
+                            <button onclick="insertText('\\arg\\min')">arg min</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Logic Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">Logic</div>
+                    <div class="dropdown">
+                        <button class="btn" title="Logic Symbols">Logic ▼</button>
+                        <div class="dropdown-content">
+                            <button onclick="insertText('\\forall')">∀ For All</button>
+                            <button onclick="insertText('\\exists')">∃ Exists</button>
+                            <button onclick="insertText('\\nexists')">∄ Not Exists</button>
+                            <button onclick="insertText('\\land')">∧ And</button>
+                            <button onclick="insertText('\\lor')">∨ Or</button>
+                            <button onclick="insertText('\\lnot')">¬ Not</button>
+                            <button onclick="insertText('\\neg')">¬ Negation</button>
+                            <button onclick="insertText('\\implies')">⟹ Implies</button>
+                            <button onclick="insertText('\\impliedby')">⟸ Implied By</button>
+                            <button onclick="insertText('\\iff')">⟺ If and Only If</button>
+                            <button onclick="insertText('\\top')">⊤ True</button>
+                            <button onclick="insertText('\\bot')">⊥ False</button>
+                            <button onclick="insertText('\\vdash')">⊢ Proves</button>
+                            <button onclick="insertText('\\vDash')">⊨ Models</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Set Theory Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">Set Theory</div>
+                    <div class="dropdown">
+                        <button class="btn" title="Set Theory Symbols">Sets ▼</button>
+                        <div class="dropdown-content">
+                            <button onclick="insertText('\\in')">∈ Element Of</button>
+                            <button onclick="insertText('\\notin')">∉ Not Element Of</button>
+                            <button onclick="insertText('\\ni')">∋ Contains</button>
+                            <button onclick="insertText('\\subset')">⊂ Subset</button>
+                            <button onclick="insertText('\\subseteq')">⊆ Subset Equal</button>
+                            <button onclick="insertText('\\supset')">⊃ Superset</button>
+                            <button onclick="insertText('\\supseteq')">⊇ Superset Equal</button>
+                            <button onclick="insertText('\\nsubset')">⊄ Not Subset</button>
+                            <button onclick="insertText('\\cap')">∩ Intersection</button>
+                            <button onclick="insertText('\\cup')">∪ Union</button>
+                            <button onclick="insertText('\\setminus')">∖ Set Minus</button>
+                            <button onclick="insertText('\\bigcap')">⋂ Big Intersection</button>
+                            <button onclick="insertText('\\bigcup')">⋃ Big Union</button>
+                            <button onclick="insertText('\\mathbb{N}')">ℕ Natural Numbers</button>
+                            <button onclick="insertText('\\mathbb{Z}')">ℤ Integers</button>
+                            <button onclick="insertText('\\mathbb{Q}')">ℚ Rationals</button>
+                            <button onclick="insertText('\\mathbb{R}')">ℝ Reals</button>
+                            <button onclick="insertText('\\mathbb{C}')">ℂ Complex Numbers</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Relations Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">Relations</div>
+                    <div class="dropdown">
+                        <button class="btn" title="Relation Symbols">Relations ▼</button>
+                        <div class="dropdown-content">
+                            <button onclick="insertText('\\leq')">≤ Less Equal</button>
+                            <button onclick="insertText('\\geq')">≥ Greater Equal</button>
+			    <button onclick="insertText('\\lt')">Less Than</button>
+                            <button onclick="insertText('\\gt')">Greater Than</button>
+                            <button onclick="insertText('\\neq')">≠ Not Equal</button>
+                            <button onclick="insertText('\\approx')">≈ Approximately</button>
+                            <button onclick="insertText('\\sim')">∼ Similar</button>
+                            <button onclick="insertText('\\simeq')">≃ Similar Equal</button>
+                            <button onclick="insertText('\\cong')">≅ Congruent</button>
+                            <button onclick="insertText('\\equiv')">≡ Equivalent</button>
+                            <button onclick="insertText('\\prec')">≺ Precedes</button>
+                            <button onclick="insertText('\\succ')">≻ Succeeds</button>
+                            <button onclick="insertText('\\preceq')">⪯ Precedes Equal</button>
+                            <button onclick="insertText('\\succeq')">⪰ Succeeds Equal</button>
+                            <button onclick="insertText('\\ll')">≪ Much Less</button>
+                            <button onclick="insertText('\\gg')">≫ Much Greater</button>
+                            <button onclick="insertText('\\propto')">∝ Proportional</button>
+                            <button onclick="insertText('\\parallel')">∥ Parallel</button>
+                            <button onclick="insertText('\\perp')">⊥ Perpendicular</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Calculus Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">Calculus</div>
+                    <div class="dropdown">
+                        <button class="btn" title="Calculus Symbols">Calculus ▼</button>
+                        <div class="dropdown-content">
+                            <button onclick="insertText('\\frac{d}{dx}')">d/dx Derivative</button>
+                            <button onclick="insertText('\\frac{\\partial}{\\partial x}')">∂/∂x Partial</button>
+                            <button onclick="insertText('\\int')">∫ Integral</button>
+                            <button onclick="insertText('\\oint')">∮ Contour Integral</button>
+                            <button onclick="insertText('\\iint')">∬ Double Integral</button>
+                            <button onclick="insertText('\\iiint')">∭ Triple Integral</button>
+                            <button onclick="insertText('\\oint')">∮ Line Integral</button>
+                            <button onclick="insertText('\\lim')">lim Limit</button>
+                            <button onclick="insertText('\\nabla')">∇ Gradient</button>
+                            <button onclick="insertText('\\Delta')">Δ Laplacian</button>
+                            <button onclick="insertText('\\partial')">∂ Partial</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Arrows Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">Arrows</div>
+                    <div class="dropdown">
+                        <button class="btn" title="Arrow Symbols">Arrows ▼</button>
+                        <div class="dropdown-content">
+                            <button onclick="insertText('\\rightarrow')">→ Right Arrow</button>
+                            <button onclick="insertText('\\leftarrow')">← Left Arrow</button>
+                            <button onclick="insertText('\\uparrow')">↑ Up Arrow</button>
+                            <button onclick="insertText('\\downarrow')">↓ Down Arrow</button>
+                            <button onclick="insertText('\\leftrightarrow')">↔ Left Right Arrow</button>
+                            <button onclick="insertText('\\Rightarrow')">⇒ Right Double Arrow</button>
+                            <button onclick="insertText('\\Leftarrow')">⇐ Left Double Arrow</button>
+                            <button onclick="insertText('\\Uparrow')">⇑ Up Double Arrow</button>
+                            <button onclick="insertText('\\Downarrow')">⇓ Down Double Arrow</button>
+                            <button onclick="insertText('\\Leftrightarrow')">⇔ Left Right Double Arrow</button>
+                            <button onclick="insertText('\\mapsto')">↦ Maps To</button>
+                            <button onclick="insertText('\\longmapsto')">⟼ Long Maps To</button>
+                            <button onclick="insertText('\\longrightarrow')">⟶ Long Right Arrow</button>
+                            <button onclick="insertText('\\longleftarrow')">⟵ Long Left Arrow</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BigO Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">BigO</div>
+                    <div class="dropdown">
+                        <button class="btn" title="Big O Notation">BigO ▼</button>
+                        <div class="dropdown-content">
+                            <button onclick="insertText('O()')">O() Big O</button>
+                            <button onclick="insertText('\\Omega()')">Ω() Big Omega</button>
+                            <button onclick="insertText('\\Theta()')">Θ() Big Theta</button>
+                            <button onclick="insertText('o()')">o() Little o</button>
+                            <button onclick="insertText('\\omega()')">ω() Little omega</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dots Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">Dots</div>
+                    <div class="dropdown">
+                        <button class="btn" title="Dots and Ellipses">Dots ▼</button>
+                        <div class="dropdown-content">
+                            <button onclick="insertText('\\ldots')">… Horizontal dots</button>
+                            <button onclick="insertText('\\cdots')">⋯ Center dots</button>
+                            <button onclick="insertText('\\vdots')">⋮ Vertical dots</button>
+                            <button onclick="insertText('\\ddots')">⋱ Diagonal dots</button>
+                            <button onclick="insertText('\\iddots')">⋰ Inverse diagonal dots</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Functions Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">Functions</div>
+                    <div class="dropdown">
+                        <button class="btn" title="Mathematical Functions">Functions ▼</button>
+                        <div class="dropdown-content">
+                            <button onclick="insertText('\\log')">log Logarithm</button>
+                            <button onclick="insertText('\\ln')">ln Natural Log</button>
+                            <button onclick="insertText('\\lg')">lg Log base 2</button>
+                            <button onclick="insertText('\\exp')">exp Exponential</button>
+                            <button onclick="insertText('\\gcd')">gcd Greatest Common Divisor</button>
+                            <button onclick="insertText('\\lcm')">lcm Least Common Multiple</button>
+                            <button onclick="insertText('\\deg')">deg Degree</button>
+                            <button onclick="insertText('\\det')">det Determinant</button>
+                            <button onclick="insertText('\\dim')">dim Dimension</button>
+                            <button onclick="insertText('\\ker')">ker Kernel</button>
+                            <button onclick="insertText('\\hom')">hom Homomorphism</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Trigonometric Section -->
+                <div class="toolbar-section">
+                    <div class="section-title">Trigonometry</div>
+                    <div class="dropdown">
+                        <button class="btn" title="Trigonometric Functions">Trig ▼</button>
+                        <div class="dropdown-content">
+                            <button onclick="insertText('\\sin')">sin Sine</button>
+                            <button onclick="insertText('\\cos')">cos Cosine</button>
+                            <button onclick="insertText('\\tan')">tan Tangent</button>
+                            <button onclick="insertText('\\cot')">cot Cotangent</button>
+                            <button onclick="insertText('\\sec')">sec Secant</button>
+                            <button onclick="insertText('\\csc')">csc Cosecant</button>
+                            <button onclick="insertText('\\arcsin')">arcsin Inverse Sine</button>
+                            <button onclick="insertText('\\arccos')">arccos Inverse Cosine</button>
+                            <button onclick="insertText('\\arctan')">arctan Inverse Tangent</button>
+                            <button onclick="insertText('\\sinh')">sinh Hyperbolic Sine</button>
+                            <button onclick="insertText('\\cosh')">cosh Hyperbolic Cosine</button>
+                            <button onclick="insertText('\\tanh')">tanh Hyperbolic Tangent</button>
+                            <button onclick="insertText('\\coth')">coth Hyperbolic Cotangent</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Clear Button -->
+                <div class="toolbar-section">
+                    <div class="section-title">Actions</div>
+                    <div class="toolbar-group">
+                        <button class="btn" onclick="clearEditor()" title="Clear" style="background: #dc3545; color: white;">Clear</button>
+                    </div>
+                </div>
+            </div>
+            <div class="editor-container">
+                <div class="line-numbers" id="line-numbers">1</div>
+                <textarea id="editor" placeholder="Type LaTeX here...
+
+Examples:
+Inline: $E = mc^2$
+Display: $$x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}$$"></textarea>
+            </div>
+            <div class="status" id="status">Ready</div>
+        </div>
+        
+        <div class="panel">
+            <div class="panel-header">Live Preview</div>
+            <div id="preview">Start typing LaTeX on the left...</div>
+        </div>
+    </div>
+
+    <!-- MathJax Configuration -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                packages: {'[+]': ['ams', 'newcommand', 'configmacros', 'noerrors', 'noundefined']}
+            },
+            options: {
+                skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre']
+            },
+            startup: {
+                ready: () => {
+                    MathJax.startup.defaultReady();
+                    console.log('MathJax is ready');
+                    setTimeout(() => {
+                        updatePreview();
+                    }, 500);
+                }
+            }
+        };
+    </script>
+    
+    <!-- MathJax CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.js"></script>
+    
+    <script>
+        const editor = document.getElementById('editor');
+        const preview = document.getElementById('preview');
+        const status = document.getElementById('status');
+        const lineNumbers = document.getElementById('line-numbers');
+
+        // Initialize with display math template
+        editor.value = "$$\n\n$$";
+        updateLineNumbers();
+
+        function updatePreview() {
+            const content = editor.value || 'Start typing LaTeX on the left...';
+            preview.innerHTML = content;
+            
+            status.textContent = 'Rendering...';
+            status.className = 'status';
+            
+            if (window.MathJax && window.MathJax.typesetPromise) {
+                MathJax.typesetPromise([preview]).then(() => {
+                    status.textContent = 'Ready';
+                    status.className = 'status success';
+                }).catch((err) => {
+                    status.textContent = 'Error: ' + err.message;
+                    status.className = 'status error';
+                });
+            }
+        }
+
+        function updateLineNumbers() {
+            const lines = editor.value.split('\n').length;
+            let numbers = '';
+            for (let i = 1; i <= lines; i++) {
+                numbers += i + '\n';
+            }
+            lineNumbers.textContent = numbers;
+        }
+
+        function insertText(text) {
+            const start = editor.selectionStart;
+            const end = editor.selectionEnd;
+            const value = editor.value;
+            
+            editor.value = value.substring(0, start) + text + value.substring(end);
+            editor.focus();
+            
+            // Position cursor inside braces if they exist
+            if (text.includes('{}')) {
+                const bracePos = text.indexOf('{}');
+                const cursorPos = start + bracePos + 1;
+                editor.setSelectionRange(cursorPos, cursorPos);
+            } else {
+                editor.setSelectionRange(start + text.length, start + text.length);
+            }
+            
+            updateLineNumbers();
+            updatePreview();
+        }
+
+        function insertDisplayMath() {
+            insertText('$$\n\n$$');
+            // Position cursor between the $$ signs
+            const pos = editor.selectionStart - 3;
+            editor.setSelectionRange(pos, pos);
+        }
+
+        function insertInlineMath() {
+            insertText('$ $');
+            // Position cursor between the $ signs
+            const pos = editor.selectionStart - 1;
+            editor.setSelectionRange(pos, pos);
+        }
+
+        function insertMatrix(type = 'bmatrix') {
+            const matrix = `\\begin{${type}}\n  & \\\\\n  & \n\\end{${type}}`;
+            insertText(matrix);
+            // Position cursor at the first element
+            const pos = editor.selectionStart - matrix.length + `\\begin{${type}}\n  `.length;
+            editor.setSelectionRange(pos, pos);
+        }
+
+        function insertEquation() {
+            const equation = '\\begin{equation}\n\n\\end{equation}';
+            insertText(equation);
+            // Position cursor inside the equation environment
+            const pos = editor.selectionStart - equation.length + 17;
+            editor.setSelectionRange(pos, pos);
+        }
+
+        function insertAlign() {
+            const align = '\\begin{align}\n & = \\\\\n & = \n\\end{align}';
+            insertText(align);
+            const pos = editor.selectionStart - align.length + 14;
+            editor.setSelectionRange(pos, pos);
+        }
+
+        function insertCases() {
+            const cases = '\\begin{cases}\n & \\text{if } \\\\\n & \\text{if } \n\\end{cases}';
+            insertText(cases);
+            const pos = editor.selectionStart - cases.length + 14;
+            editor.setSelectionRange(pos, pos);
+        }
+
+        function insertArray() {
+            const array = '\\begin{array}{cc}\n & \\\\\n & \n\\end{array}';
+            insertText(array);
+            const pos = editor.selectionStart - array.length + 20;
+            editor.setSelectionRange(pos, pos);
+        }
+
+        function clearEditor() {
+            editor.value = '';
+            editor.focus();
+            updateLineNumbers();
+            updatePreview();
+        }
+
+        editor.addEventListener('input', function() {
+            updateLineNumbers();
+            updatePreview();
+        });
+
+        // Auto-indent for LaTeX environments
+        editor.addEventListener('keydown', function(e) {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                insertText('    ');
+                return;
+            }
+            
+            if (e.key === 'Enter') {
+                const start = editor.selectionStart;
+                const value = editor.value;
+                
+                // Find the current line
+                const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+                const lineEnd = value.indexOf('\n', start);
+                const currentLine = value.substring(lineStart, lineEnd === -1 ? value.length : lineEnd);
+                
+                // Count leading spaces/tabs
+                const indentMatch = currentLine.match(/^(\s*)/);
+                if (indentMatch) {
+                    const indent = indentMatch[1];
+                    
+                    // Check if we're inside a LaTeX environment
+                    if (currentLine.includes('\\begin{') && !currentLine.includes('\\end{')) {
+                        setTimeout(() => {
+                            const cursorPos = editor.selectionStart;
+                            editor.value = editor.value.substring(0, cursorPos) + indent + '  ' + editor.value.substring(cursorPos);
+                            editor.setSelectionRange(cursorPos + indent.length + 2, cursorPos + indent.length + 2);
+                            updateLineNumbers();
+                        }, 0);
+                    } else {
+                        setTimeout(() => {
+                            const cursorPos = editor.selectionStart;
+                            editor.value = editor.value.substring(0, cursorPos) + indent + editor.value.substring(cursorPos);
+                            editor.setSelectionRange(cursorPos + indent.length, cursorPos + indent.length);
+                            updateLineNumbers();
+                        }, 0);
+                    }
+                }
+            }
+        });
+
+        // Sync scrolling between editor and line numbers
+        editor.addEventListener('scroll', function() {
+            lineNumbers.scrollTop = editor.scrollTop;
+        });
+
+        // Initial preview
+        updatePreview();
+    </script>
+</body>
+</html>
